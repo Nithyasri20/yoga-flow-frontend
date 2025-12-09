@@ -74,27 +74,16 @@ function TrainerLogin() {
 
   return (
     <div className="login-container">
-      <div className="form-container">
-        <h1>{isLogin ? 'Trainer Login' : 'Trainer Signup'}</h1>
-        
-        <div className="toggle-container">
-          <button 
-            className={isLogin ? 'toggle-btn active' : 'toggle-btn'} 
-            onClick={() => setIsLogin(true)}
-          >
-            Login
-          </button>
-          <button 
-            className={!isLogin ? 'toggle-btn active' : 'toggle-btn'} 
-            onClick={() => setIsLogin(false)}
-          >
-            Signup
-          </button>
+      <div className={`login-card trainer-login ${isLogin ? '' : 'register-card'}`}>
+        <div className="login-header">
+          <img src="/yogaflowsandra_logos_HR.png" alt="YogaFlow Logo" className="login-logo" />
+          <h1 className="login-title">{isLogin ? 'Trainer Login' : 'Join as Trainer'}</h1>
+          <p className="login-subtitle">{isLogin ? 'Welcome back to your teaching portal' : 'Share your expertise with our community'}</p>
         </div>
         
-        {error && <div className="error-message">{error}</div>}
+        {error && <div className="error-message"><i className="fas fa-exclamation-circle"></i>{error}</div>}
         
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className={isLogin ? "login-form" : "register-form"} autoComplete="off">
           {!isLogin && (
             <div className="form-group">
               <label htmlFor="name">Full Name</label>
@@ -106,58 +95,79 @@ function TrainerLogin() {
                 onChange={handleChange}
                 required={!isLogin}
               />
+              <i className="fas fa-user"></i>
             </div>
           )}
           
           <div className="form-group">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="user_identifier">Email</label>
             <input
-              type="email"
-              id="email"
-              name="email"
+              type="text" 
+              id="user_identifier"
+              name="user_identifier"
               value={formData.email}
-              onChange={handleChange}
+              onChange={(e) => {
+                setFormData({
+                  ...formData,
+                  email: e.target.value
+                });
+              }}
               required
+              autoComplete="off"
+              placeholder="Enter your email"
             />
+            <i className="fas fa-envelope"></i>
           </div>
           
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="security_code">Password</label>
             <input
               type="password"
-              id="password"
-              name="password"
+              id="security_code"
+              name="security_code"
               value={formData.password}
-              onChange={handleChange}
+              onChange={(e) => {
+                setFormData({
+                  ...formData,
+                  password: e.target.value
+                });
+              }}
               required
+              autoComplete="off"
+              placeholder="Enter your password"
             />
+            <i className="fas fa-lock"></i>
           </div>
           
           {!isLogin && (
             <>
-              <div className="form-group">
-                <label htmlFor="specialization">Specialization</label>
-                <input
-                  type="text"
-                  id="specialization"
-                  name="specialization"
-                  value={formData.specialization}
-                  onChange={handleChange}
-                  required={!isLogin}
-                />
-              </div>
-              
-              <div className="form-group">
-                <label htmlFor="experience">Years of Experience</label>
-                <input
-                  type="number"
-                  id="experience"
-                  name="experience"
-                  value={formData.experience}
-                  onChange={handleChange}
-                  required={!isLogin}
-                  min="1"
-                />
+              <div className="form-row">
+                <div className="form-group">
+                  <label htmlFor="specialization">Specialization</label>
+                  <input
+                    type="text"
+                    id="specialization"
+                    name="specialization"
+                    value={formData.specialization}
+                    onChange={handleChange}
+                    required={!isLogin}
+                  />
+                  <i className="fas fa-star"></i>
+                </div>
+                
+                <div className="form-group">
+                  <label htmlFor="experience">Years of Experience</label>
+                  <input
+                    type="number"
+                    id="experience"
+                    name="experience"
+                    value={formData.experience}
+                    onChange={handleChange}
+                    required={!isLogin}
+                    min="1"
+                  />
+                  <i className="fas fa-award"></i>
+                </div>
               </div>
               
               <div className="form-group">
@@ -169,6 +179,7 @@ function TrainerLogin() {
                   onChange={handleChange}
                   rows="2"
                 />
+                <i className="fas fa-certificate"></i>
               </div>
               
               <div className="form-group">
@@ -181,21 +192,52 @@ function TrainerLogin() {
                   rows="3"
                   placeholder="Tell us about yourself and your teaching style"
                 />
+                <i className="fas fa-user-circle"></i>
               </div>
             </>
           )}
           
-          <button type="submit" className="submit-btn" disabled={loading}>
-            {isLogin ? (loading ? 'Logging in...' : 'Login') : (loading ? 'Signing Up...' : 'Sign Up')}
+          {isLogin && (
+            <div className="login-options">
+              <div className="remember-me">
+                <input type="checkbox" id="remember" />
+                <label htmlFor="remember">Remember me</label>
+              </div>
+              <a href="#" className="forgot-password">Forgot Password?</a>
+            </div>
+          )}
+          
+          <button type="submit" className={isLogin ? "login-btn" : "register-btn"} disabled={loading}>
+            {loading && <span className="loading-spinner"></span>}
+            {isLogin ? 'Login' : 'Sign Up'}
           </button>
         </form>
         
-        <p className="form-toggle-text">
-          {isLogin ? "Don't have an account? " : "Already have an account? "}
-          <span onClick={toggleForm} className="form-toggle-link">
+        {isLogin && (
+          <>
+            <div className="login-divider">
+              <span>or continue with</span>
+            </div>
+            
+            <div className="social-login">
+              <button className="social-btn">
+                <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/google/google-original.svg" alt="Google" />
+                Google
+              </button>
+              <button className="social-btn">
+                <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/linkedin/linkedin-original.svg" alt="LinkedIn" />
+                LinkedIn
+              </button>
+            </div>
+          </>
+        )}
+        
+        <div className="signup-link">
+          {isLogin ? "Don't have a trainer account? " : "Already have a trainer account? "}
+          <a href="#" onClick={(e) => { e.preventDefault(); toggleForm(); }}>
             {isLogin ? 'Sign Up' : 'Login'}
-          </span>
-        </p>
+          </a>
+        </div>
       </div>
     </div>
   );

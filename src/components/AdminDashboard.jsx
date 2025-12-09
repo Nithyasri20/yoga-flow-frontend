@@ -22,8 +22,74 @@ function AdminDashboard() {
       return;
     }
     
-    fetchData(adminInfo.token);
+    // Always fetch all data on initial load
+    fetchAllData(adminInfo.token);
   }, [navigate]);
+
+  // New function to fetch all data regardless of active tab
+  const fetchAllData = async (token) => {
+    try {
+      setLoading(true);
+      const config = {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      };
+
+      console.log('Fetching all data...');
+      
+      // Fetch users
+      try {
+        const { data } = await axios.get('http://localhost:5000/api/admin/users', config);
+        console.log('Users data:', data);
+        setUsers(data);
+      } catch (error) {
+        console.error('Error fetching users:', error);
+      }
+      
+      // Fetch trainers
+      try {
+        const { data } = await axios.get('http://localhost:5000/api/admin/trainers', config);
+        console.log('Trainers data:', data);
+        setTrainers(data);
+      } catch (error) {
+        console.error('Error fetching trainers:', error);
+      }
+      
+      // Fetch bookings
+      try {
+        const { data } = await axios.get('http://localhost:5000/api/admin/bookings', config);
+        console.log('Bookings data:', data);
+        setBookings(data);
+      } catch (error) {
+        console.error('Error fetching bookings:', error);
+      }
+      
+      // Fetch classes
+      try {
+        const { data } = await axios.get('http://localhost:5000/api/admin/classes', config);
+        console.log('Classes data:', data);
+        setClasses(data);
+      } catch (error) {
+        console.error('Error fetching classes:', error);
+      }
+      
+      // Fetch analytics
+      try {
+        const { data } = await axios.get('http://localhost:5000/api/admin/analytics', config);
+        console.log('Analytics data:', data);
+        setAnalytics(data);
+      } catch (error) {
+        console.error('Error fetching analytics:', error);
+      }
+      
+      setLoading(false);
+    } catch (error) {
+      console.error('Error in fetchAllData:', error);
+      setError(error.response?.data?.message || 'Failed to fetch data');
+      setLoading(false);
+    }
+  };
 
   const fetchData = async (token) => {
     try {
@@ -36,27 +102,28 @@ function AdminDashboard() {
 
       // Fetch data based on active tab
       if (activeTab === 'dashboard' || activeTab === 'analytics') {
-        const { data } = await axios.get('/api/admin/analytics', config);
+        const { data } = await axios.get('http://localhost:5000/api/admin/analytics', config);
         setAnalytics(data);
       }
       
       if (activeTab === 'users' || activeTab === 'dashboard') {
-        const { data } = await axios.get('/api/admin/users', config);
+        const { data } = await axios.get('http://localhost:5000/api/admin/users', config);
+        console.log('Users data from fetchData:', data);
         setUsers(data);
       }
       
       if (activeTab === 'trainers' || activeTab === 'dashboard') {
-        const { data } = await axios.get('/api/admin/trainers', config);
+        const { data } = await axios.get('http://localhost:5000/api/admin/trainers', config);
         setTrainers(data);
       }
       
       if (activeTab === 'bookings' || activeTab === 'dashboard') {
-        const { data } = await axios.get('/api/admin/bookings', config);
+        const { data } = await axios.get('http://localhost:5000/api/admin/bookings', config);
         setBookings(data);
       }
       
       if (activeTab === 'classes') {
-        const { data } = await axios.get('/api/admin/classes', config);
+        const { data } = await axios.get('http://localhost:5000/api/admin/classes', config);
         setClasses(data);
       }
       
@@ -77,7 +144,7 @@ function AdminDashboard() {
         },
       };
       
-      await axios.put(`/api/admin/trainers/${trainerId}/approve`, { approved }, config);
+      await axios.put(`http://localhost:5000/api/admin/trainers/${trainerId}/approve`, { approved }, config);
       
       // Update trainers list
       setTrainers(trainers.map(trainer => 
@@ -85,6 +152,60 @@ function AdminDashboard() {
       ));
     } catch (error) {
       setError(error.response?.data?.message || 'Failed to update trainer status');
+    }
+  };
+
+  const handleDeleteUser = async (userId) => {
+    if (!window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+      return;
+    }
+    
+    try {
+      const adminInfo = JSON.parse(localStorage.getItem('adminInfo'));
+      
+      const config = {
+        headers: {
+          Authorization: `Bearer ${adminInfo.token}`,
+        },
+      };
+      
+      await axios.delete(`http://localhost:5000/api/admin/users/${userId}`, config);
+      
+      // Update users list
+      setUsers(users.filter(user => user._id !== userId));
+      
+      // Show success message
+      alert('User deleted successfully');
+    } catch (error) {
+      setError(error.response?.data?.message || 'Failed to delete user');
+      alert('Failed to delete user: ' + (error.response?.data?.message || 'An error occurred'));
+    }
+  };
+
+  const handleDeleteTrainer = async (trainerId) => {
+    if (!window.confirm('Are you sure you want to delete this trainer? This will also delete all their classes and bookings. This action cannot be undone.')) {
+      return;
+    }
+    
+    try {
+      const adminInfo = JSON.parse(localStorage.getItem('adminInfo'));
+      
+      const config = {
+        headers: {
+          Authorization: `Bearer ${adminInfo.token}`,
+        },
+      };
+      
+      await axios.delete(`http://localhost:5000/api/admin/trainers/${trainerId}`, config);
+      
+      // Update trainers list
+      setTrainers(trainers.filter(trainer => trainer._id !== trainerId));
+      
+      // Show success message
+      alert('Trainer deleted successfully');
+    } catch (error) {
+      setError(error.response?.data?.message || 'Failed to delete trainer');
+      alert('Failed to delete trainer: ' + (error.response?.data?.message || 'An error occurred'));
     }
   };
 
@@ -173,6 +294,7 @@ function AdminDashboard() {
               <th>Gender</th>
               <th>Experience</th>
               <th>Joined On</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -184,6 +306,14 @@ function AdminDashboard() {
                 <td>{user.gender}</td>
                 <td>{user.experience}</td>
                 <td>{new Date(user.createdAt).toLocaleDateString()}</td>
+                <td>
+                  <button 
+                    className="action-btn delete-btn"
+                    onClick={() => handleDeleteUser(user._id)}
+                  >
+                    Delete
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -221,21 +351,29 @@ function AdminDashboard() {
                   </span>
                 </td>
                 <td>
-                  {!trainer.approved ? (
+                  <div className="action-buttons">
+                    {!trainer.approved ? (
+                      <button 
+                        className="action-btn approve-btn"
+                        onClick={() => handleApproveTrainer(trainer._id, true)}
+                      >
+                        Approve
+                      </button>
+                    ) : (
+                      <button 
+                        className="action-btn reject-btn"
+                        onClick={() => handleApproveTrainer(trainer._id, false)}
+                      >
+                        Revoke
+                      </button>
+                    )}
                     <button 
-                      className="action-btn approve-btn"
-                      onClick={() => handleApproveTrainer(trainer._id, true)}
+                      className="action-btn delete-btn"
+                      onClick={() => handleDeleteTrainer(trainer._id)}
                     >
-                      Approve
+                      Delete
                     </button>
-                  ) : (
-                    <button 
-                      className="action-btn reject-btn"
-                      onClick={() => handleApproveTrainer(trainer._id, false)}
-                    >
-                      Revoke
-                    </button>
-                  )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -297,7 +435,6 @@ function AdminDashboard() {
               <th>Date & Time</th>
               <th>Type</th>
               <th>Capacity</th>
-              <th>Availability</th>
             </tr>
           </thead>
           <tbody>
@@ -308,7 +445,6 @@ function AdminDashboard() {
                 <td>{new Date(cls.date).toLocaleDateString()} at {cls.time}</td>
                 <td>{cls.sessionType}</td>
                 <td>{cls.capacity}</td>
-                <td>{cls.availability}</td>
               </tr>
             ))}
           </tbody>
@@ -351,18 +487,53 @@ function AdminDashboard() {
   return (
     <div className="admin-dashboard">
       <div className="dashboard-header">
-        <h1>Admin Dashboard</h1>
+        <div className="header-left">
+          <img src="/yogaflowsandra_logos_HR.png" alt="YogaFlow Logo" className="dashboard-logo" />
+          <h1>Admin Dashboard</h1>
+        </div>
         <button onClick={handleLogout}>Logout</button>
       </div>
       <div className="dashboard-content">
         <div className="sidebar">
-          <button onClick={() => setActiveTab('users')}>Users</button>
-          <button onClick={() => setActiveTab('trainers')}>Trainers</button>
-          <button onClick={() => setActiveTab('bookings')}>Bookings</button>
-          <button onClick={() => setActiveTab('classes')}>Classes</button>
-          <button onClick={() => setActiveTab('analytics')}>Analytics</button>
+          <button 
+            className={activeTab === 'dashboard' ? 'active' : ''}
+            onClick={() => setActiveTab('dashboard')}
+          >
+            Dashboard
+          </button>
+          <button 
+            className={activeTab === 'users' ? 'active' : ''}
+            onClick={() => setActiveTab('users')}
+          >
+            Users
+          </button>
+          <button 
+            className={activeTab === 'trainers' ? 'active' : ''}
+            onClick={() => setActiveTab('trainers')}
+          >
+            Trainers
+          </button>
+          <button 
+            className={activeTab === 'bookings' ? 'active' : ''}
+            onClick={() => setActiveTab('bookings')}
+          >
+            Bookings
+          </button>
+          <button 
+            className={activeTab === 'classes' ? 'active' : ''}
+            onClick={() => setActiveTab('classes')}
+          >
+            Classes
+          </button>
+          <button 
+            className={activeTab === 'analytics' ? 'active' : ''}
+            onClick={() => setActiveTab('analytics')}
+          >
+            Analytics
+          </button>
         </div>
         <div className="main-content">
+          {activeTab === 'dashboard' && renderDashboard()}
           {activeTab === 'users' && renderUsers()}
           {activeTab === 'trainers' && renderTrainers()}
           {activeTab === 'bookings' && renderBookings()}
@@ -373,3 +544,5 @@ function AdminDashboard() {
     </div>
   );
 }
+
+export default AdminDashboard;

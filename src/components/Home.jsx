@@ -1,14 +1,31 @@
 import './Home.css';
+import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 
 function Home() {
+  const navigate = useNavigate();
+  const [showModal, setShowModal] = useState(false);
+
+  const handleLearnMore = () => {
+    setShowModal(true);
+  };
+
+  const handleGetStarted = () => {
+    navigate('/user-login');
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+  };
+
   return (
     <div className="home">
       <div className="hero-container">
         <h1>Welcome to YogaFlow</h1>
         <p>Discover inner peace and wellness through yoga</p>
         <div className="hero-btns">
-          <button className="btn primary-btn">Get Started</button>
-          <button className="btn secondary-btn">Learn More</button>
+          <button className="btn primary-btn" onClick={handleGetStarted}>Get Started</button>
+          <button className="btn secondary-btn" onClick={handleLearnMore}>Learn More</button>
         </div>
         <div className="scroll-down">
           <p>Scroll Down</p>
@@ -27,7 +44,7 @@ function Home() {
               </div>
               <h3>Expert Trainers</h3>
               <p>Learn from certified yoga instructors with years of experience in various yoga styles including Hatha, Vinyasa, and Ashtanga.</p>
-              <a href="#" className="btn-learn-more">Learn More</a>
+              <a onClick={() => navigate('/about#trainers')} className="btn-learn-more">Learn More</a>
             </div>
           </div>
           
@@ -39,7 +56,7 @@ function Home() {
               </div>
               <h3>Flexible Schedule</h3>
               <p>Choose from various class timings that fit your busy lifestyle with early morning, afternoon, and evening sessions available.</p>
-              <a href="#" className="btn-learn-more">View Schedule</a>
+              <a onClick={() => navigate('/user-login')} className="btn-learn-more">View Schedule</a>
             </div>
           </div>
           
@@ -51,7 +68,7 @@ function Home() {
               </div>
               <h3>All Levels</h3>
               <p>Classes for beginners, intermediate and advanced practitioners designed to help you progress at your own pace.</p>
-              <a href="#" className="btn-learn-more">Explore Classes</a>
+              <a onClick={() => navigate('/user-login')} className="btn-learn-more">Explore Classes</a>
             </div>
           </div>
         </div>
@@ -99,6 +116,79 @@ function Home() {
           </div>
         </div>
       </div>
+
+      {/* Learn More Modal */}
+      {showModal && (
+        <div className="modal-overlay" onClick={closeModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={closeModal}>×</button>
+            <h2>About YogaFlow</h2>
+            
+            <div className="modal-section">
+              <h3>Our Mission</h3>
+              <p>
+                At YogaFlow, we believe that yoga is for everyone. Our mission is to create an inclusive, 
+                supportive environment where people of all ages and abilities can discover the 
+                transformative power of yoga for physical health, mental clarity, and spiritual well-being.
+              </p>
+            </div>
+            
+            <div className="modal-section achievements">
+              <h3>Our Achievements</h3>
+              <div className="achievements-grid">
+                <div className="achievement-item">
+                  <div className="achievement-icon">
+                    <i className="fas fa-users"></i>
+                  </div>
+                  <h4>10,000+</h4>
+                  <p>Happy Members</p>
+                </div>
+                
+                <div className="achievement-item">
+                  <div className="achievement-icon">
+                    <i className="fas fa-certificate"></i>
+                  </div>
+                  <h4>Best Yoga Studio</h4>
+                  <p>Awarded 2023</p>
+                </div>
+                
+                <div className="achievement-item">
+                  <div className="achievement-icon">
+                    <i className="fas fa-chalkboard-teacher"></i>
+                  </div>
+                  <h4>50+</h4>
+                  <p>Certified Trainers</p>
+                </div>
+                
+                <div className="achievement-item">
+                  <div className="achievement-icon">
+                    <i className="fas fa-globe"></i>
+                  </div>
+                  <h4>Global Community</h4>
+                  <p>Members from 30+ countries</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="modal-section">
+              <h3>Why Choose YogaFlow?</h3>
+              <ul className="benefits-list">
+                <li>Personalized yoga plans tailored to your goals</li>
+                <li>Expert trainers with years of experience</li>
+                <li>Flexible scheduling with both online and in-person classes</li>
+                <li>Supportive community of like-minded individuals</li>
+                <li>Comprehensive progress tracking and wellness insights</li>
+              </ul>
+            </div>
+            
+            <div className="modal-cta">
+              <button className="btn primary-btn" onClick={() => { closeModal(); navigate('/user-login'); }}>
+                Join Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

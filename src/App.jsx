@@ -7,6 +7,7 @@ import TrainerLogin from './components/TrainerLogin'
 import AdminLogin from './components/AdminLogin'
 import TrainerDashboard from './components/TrainerDashboard'
 import UserDashboard from './components/UserDashboard'
+import AdminDashboard from './components/AdminDashboard'
 import './App.css'
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/trainer-dashboard" element={<TrainerDashboard />} />
             <Route path="/user-dashboard" element={<UserDashboard />} />
+            <Route path="/admin-dashboard" element={<AdminDashboard />} />
           </Routes>
         </div>
       </div>

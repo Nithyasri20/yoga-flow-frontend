@@ -25,25 +25,29 @@ function UserDashboard() {
   const [profileMode, setProfileMode] = useState('view'); // 'view' or 'edit'
   const [profileImageUrl, setProfileImageUrl] = useState('');
   
-  // Booking state
+  // Trainer and class state
   const [trainers, setTrainers] = useState([]);
-  const [selectedTrainer, setSelectedTrainer] = useState('');
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedTime, setSelectedTime] = useState('');
-  const [classType, setClassType] = useState('online');
-  const [availableSlots, setAvailableSlots] = useState([]);
-  const [bookingSuccess, setBookingSuccess] = useState(false);
-  const [bookingError, setBookingError] = useState('');
   const [userBookings, setUserBookings] = useState([]);
   const [cancelSuccess, setCancelSuccess] = useState('');
   const [cancelError, setCancelError] = useState('');
   
   // Available classes state
   const [availableClasses, setAvailableClasses] = useState([]);
-  const [selectedClass, setSelectedClass] = useState(null);
   const [classBookingSuccess, setClassBookingSuccess] = useState(false);
   const [classBookingError, setClassBookingError] = useState('');
-
+  const [classBookingCounts, setClassBookingCounts] = useState({});
+  
+  // Trainer filter state
+  const [selectedTrainerFilter, setSelectedTrainerFilter] = useState('');
+  const [filteredClasses, setFilteredClasses] = useState([]);
+  
+  // Class selection state
+  const [selectedClassId, setSelectedClassId] = useState(null);
+  
+  // Booking date and time state
+  const [bookingDate, setBookingDate] = useState('');
+  const [bookingTime, setBookingTime] = useState('');
+  
   useEffect(() => {
     // Check if user is logged in
     const userInfo = JSON.parse(localStorage.getItem('userInfo'));
@@ -58,9 +62,11 @@ function UserDashboard() {
     // Fetch user profile
     const fetchUserProfile = async () => {
       try {
+        const token = localStorage.getItem('token');
+        
         const config = {
           headers: {
-            Authorization: `Bearer ${userInfo.token}`
+            Authorization: `Bearer ${token}`
           }
         };
         
@@ -102,9 +108,11 @@ function UserDashboard() {
     // Fetch user's bookings
     const fetchUserBookings = async () => {
       try {
+        const token = localStorage.getItem('token');
+        
         const config = {
           headers: {
-            Authorization: `Bearer ${userInfo.token}`
+            Authorization: `Bearer ${token}`
           }
         };
         
@@ -119,7 +127,12 @@ function UserDashboard() {
     const fetchAvailableClasses = async () => {
       try {
         const { data } = await axios.get('http://localhost:5000/api/classes/available');
+        console.log('Available classes:', data); // Debug log
         setAvailableClasses(data);
+        setFilteredClasses(data);
+        
+        // Fetch booking counts for each class
+        fetchClassBookingCounts(data);
       } catch (error) {
         console.error('Error fetching available classes:', error);
       }
@@ -131,6 +144,74 @@ function UserDashboard() {
     fetchAvailableClasses();
   }, [navigate]);
   
+  // Fetch booking counts for classes
+  const fetchClassBookingCounts = async (classes) => {
+    try {
+      const token = localStorage.getItem('token');
+      const config = {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      };
+      
+      // Create an object to store booking counts
+      const counts = {};
+      
+      // For each class, fetch the current booking count
+      for (const classItem of classes) {
+        const { data } = await axios.get(
+          `http://localhost:5000/api/bookings/class-count/${classItem._id}`,
+          config
+        );
+        counts[classItem._id] = data.count;
+      }
+      
+      setClassBookingCounts(counts);
+    } catch (error) {
+      console.error('Error fetching class booking counts:', error);
+    }
+  };
+
+  // Handle canceling a booking
+  const handleCancelBooking = async (bookingId) => {
+    setCancelSuccess('');
+    setCancelError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      
+      const config = {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      };
+      
+      await axios.delete(`http://localhost:5000/api/bookings/${bookingId}`, config);
+      
+      // Update bookings list
+      const updatedBookings = userBookings.filter(booking => booking._id !== bookingId);
+      setUserBookings(updatedBookings);
+      
+      setCancelSuccess('Booking cancelled successfully');
+      
+      // Clear success message after 3 seconds
+      setTimeout(() => {
+        setCancelSuccess('');
+      }, 3000);
+    } catch (error) {
+      setCancelError(
+        error.response && error.response.data.message
+          ? error.response.data.message
+          : 'Failed to cancel booking'
+      );
+      
+      // Clear error message after 3 seconds
+      setTimeout(() => {
+        setCancelError('');
+      }, 3000);
+    }
+  };
+
   // Handle profile picture change
   const handlePictureChange = (e) => {
     const file = e.target.files[0];
@@ -156,10 +237,12 @@ function UserDashboard() {
     setUpdateError('');
     
     try {
+      const token = localStorage.getItem('token');
+      
       const config = {
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${user.token}`
+          Authorization: `Bearer ${token}`
         }
       };
       
@@ -180,7 +263,7 @@ function UserDashboard() {
           {
             headers: {
               'Content-Type': 'multipart/form-data',
-              Authorization: `Bearer ${user.token}`
+              Authorization: `Bearer ${token}`
             }
           }
         );
@@ -202,134 +285,8 @@ function UserDashboard() {
     }
   };
   
-  // Handle trainer selection
-  const handleTrainerChange = async (e) => {
-    const trainerId = e.target.value;
-    setSelectedTrainer(trainerId);
-    
-    console.log('Selected trainer:', trainerId);
-    
-    if (trainerId && selectedDate) {
-      try {
-        console.log('Fetching available slots for trainer:', trainerId, 'and date:', selectedDate);
-        const { data } = await axios.get(
-          `http://localhost:5000/api/bookings/available?trainer=${trainerId}&date=${selectedDate}`
-        );
-        console.log('Available slots:', data);
-        setAvailableSlots(data);
-      } catch (error) {
-        console.error('Error fetching available slots:', error);
-      }
-    }
-  };
-  
-  // Handle date selection
-  const handleDateChange = async (e) => {
-    const date = e.target.value;
-    setSelectedDate(date);
-    
-    console.log('Selected date:', date);
-    
-    if (selectedTrainer && date) {
-      try {
-        console.log('Fetching available slots for trainer:', selectedTrainer, 'and date:', date);
-        const { data } = await axios.get(
-          `http://localhost:5000/api/bookings/available?trainer=${selectedTrainer}&date=${date}`
-        );
-        console.log('Available slots:', data);
-        setAvailableSlots(data);
-      } catch (error) {
-        console.error('Error fetching available slots:', error);
-      }
-    }
-  };
-  
-  // Handle booking submission
-  const handleBookingSubmit = async (e) => {
-    e.preventDefault();
-    setBookingSuccess(false);
-    setBookingError('');
-    
-    try {
-      const config = {
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${user.token}`
-        }
-      };
-      
-      await axios.post(
-        'http://localhost:5000/api/bookings',
-        {
-          trainer: selectedTrainer,
-          date: selectedDate,
-          time: selectedTime,
-          classType
-        },
-        config
-      );
-      
-      setBookingSuccess(true);
-      
-      // Refresh user bookings
-      const { data } = await axios.get('http://localhost:5000/api/bookings/user', config);
-      setUserBookings(data);
-      
-      // Reset form
-      setSelectedTrainer('');
-      setSelectedDate('');
-      setSelectedTime('');
-      setClassType('online');
-    } catch (error) {
-      setBookingError(
-        error.response && error.response.data.message
-          ? error.response.data.message
-          : 'Booking failed'
-      );
-    }
-  };
-  
-  // Handle booking cancellation
-  const handleCancelBooking = async (bookingId) => {
-    setCancelSuccess('');
-    setCancelError('');
-    
-    try {
-      const config = {
-        headers: {
-          Authorization: `Bearer ${user.token}`
-        }
-      };
-      
-      await axios.delete(
-        `http://localhost:5000/api/bookings/${bookingId}`,
-        config
-      );
-      
-      // Update bookings list by removing the cancelled booking
-      setUserBookings(userBookings.filter(booking => booking._id !== bookingId));
-      setCancelSuccess('Booking cancelled successfully');
-      
-      // Clear success message after 3 seconds
-      setTimeout(() => {
-        setCancelSuccess('');
-      }, 3000);
-    } catch (error) {
-      setCancelError(
-        error.response && error.response.data.message
-          ? error.response.data.message
-          : 'Failed to cancel booking'
-      );
-      
-      // Clear error message after 3 seconds
-      setTimeout(() => {
-        setCancelError('');
-      }, 3000);
-    }
-  };
-  
   // Handle booking a class directly
-  const handleBookClass = async (classId) => {
+  const handleBookClass = async (classId, bookingDate, bookingTime) => {
     setClassBookingSuccess(false);
     setClassBookingError('');
     
@@ -341,20 +298,27 @@ function UserDashboard() {
         return;
       }
       
+      // Check if class is at capacity
+      if (classBookingCounts[classId] >= selectedClass.capacity) {
+        setClassBookingError('This class is already at full capacity');
+        return;
+      }
+      
+      const token = localStorage.getItem('token');
+      
       const config = {
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${user.token}`
+          Authorization: `Bearer ${token}`
         }
       };
       
       await axios.post(
         'http://localhost:5000/api/bookings',
         {
-          trainer: selectedClass.trainer._id,
-          date: selectedClass.date.split('T')[0],
-          time: selectedClass.startTime,
-          classType: selectedClass.sessionType
+          classId: classId,
+          bookingDate: bookingDate,
+          bookingTime: bookingTime
         },
         config
       );
@@ -364,6 +328,16 @@ function UserDashboard() {
       // Refresh user bookings
       const { data } = await axios.get('http://localhost:5000/api/bookings/user', config);
       setUserBookings(data);
+      
+      // Update booking count for this class
+      setClassBookingCounts({
+        ...classBookingCounts,
+        [classId]: (classBookingCounts[classId] || 0) + 1
+      });
+      
+      // Reset booking date and time
+      setBookingDate('');
+      setBookingTime('');
       
       // Clear success message after 3 seconds
       setTimeout(() => {
@@ -383,6 +357,69 @@ function UserDashboard() {
     }
   };
   
+  // Handle trainer filter change
+  const handleTrainerFilterChange = (e) => {
+    const trainerId = e.target.value;
+    setSelectedTrainerFilter(trainerId);
+    setSelectedClassId(null); // Reset selected class when trainer changes
+    
+    if (trainerId === '') {
+      // Show all classes if no trainer is selected
+      setFilteredClasses(availableClasses);
+    } else {
+      // Filter classes by selected trainer
+      const filtered = availableClasses.filter(yogaClass => {
+        // Make sure trainer exists and has an _id property
+        if (yogaClass.trainer && yogaClass.trainer._id) {
+          return yogaClass.trainer._id.toString() === trainerId.toString();
+        }
+        return false;
+      });
+      setFilteredClasses(filtered);
+    }
+  };
+  
+  // Handle booking date change
+  const handleBookingDateChange = (e) => {
+    setBookingDate(e.target.value);
+  };
+  
+  // Handle booking time change
+  const handleBookingTimeChange = (e) => {
+    setBookingTime(e.target.value);
+  };
+  
+  // Handle class selection
+  const handleClassSelection = (classId) => {
+    setSelectedClassId(classId);
+  };
+  
+  // Handle booking of selected class
+  const handleBookSelectedClass = async () => {
+    if (!selectedClassId) {
+      setClassBookingError('Please select a class first');
+      return;
+    }
+    
+    if (!bookingDate) {
+      setClassBookingError('Please select a date for your booking');
+      return;
+    }
+    
+    if (!bookingTime) {
+      setClassBookingError('Please select a time for your booking');
+      return;
+    }
+    
+    try {
+      await handleBookClass(selectedClassId, bookingDate, bookingTime);
+      setSelectedClassId(null); // Reset selection after booking
+    } catch (error) {
+      console.error('Error booking selected class:', error);
+    }
+  };
+  
+  // Handle logout
   const handleLogout = () => {
     localStorage.removeItem('userInfo');
     localStorage.removeItem('token');
@@ -395,7 +432,10 @@ function UserDashboard() {
   
   return (
     <div className="dashboard-container">
-      <h1>User Dashboard</h1>
+      <div className="dashboard-header">
+        <img src="/yogaflowsandra_logos_HR.png" alt="YogaFlow Logo" className="dashboard-logo" />
+        <h1>User Dashboard</h1>
+      </div>
       
       <div className="dashboard-tabs">
         <button 
@@ -409,12 +449,6 @@ function UserDashboard() {
           onClick={() => setActiveTab('booking')}
         >
           Book a Class
-        </button>
-        <button 
-          className={activeTab === 'classes' ? 'tab-btn active' : 'tab-btn'} 
-          onClick={() => setActiveTab('classes')}
-        >
-          Available Classes
         </button>
         <button 
           className={activeTab === 'my-bookings' ? 'tab-btn active' : 'tab-btn'} 
@@ -644,118 +678,8 @@ function UserDashboard() {
         )}
         
         {activeTab === 'booking' && (
-          <div className="booking-section">
-            <h2>Book a Yoga Class</h2>
-            
-            {bookingSuccess && (
-              <div className="success-message">Class booked successfully!</div>
-            )}
-            
-            {bookingError && (
-              <div className="error-message">{bookingError}</div>
-            )}
-            
-            <form onSubmit={handleBookingSubmit}>
-              <div className="form-group">
-                <label htmlFor="trainer">Select Trainer</label>
-                <select
-                  id="trainer"
-                  value={selectedTrainer}
-                  onChange={handleTrainerChange}
-                  required
-                >
-                  <option value="">Select a Trainer</option>
-                  {trainers.map(trainer => (
-                    <option key={trainer._id} value={trainer._id}>
-                      {trainer.name} - {trainer.specialization}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              
-              <div className="form-group">
-                <label htmlFor="date">Select Date</label>
-                <input
-                  type="date"
-                  id="date"
-                  value={selectedDate}
-                  onChange={handleDateChange}
-                  min={new Date().toISOString().split('T')[0]}
-                  required
-                />
-              </div>
-              
-              <div className="form-group">
-                <label htmlFor="time">Select Time</label>
-                <select
-                  id="time"
-                  value={selectedTime}
-                  onChange={(e) => {
-                    console.log('Selected time:', e.target.value);
-                    setSelectedTime(e.target.value);
-                  }}
-                  required
-                  disabled={!selectedTrainer || !selectedDate || availableSlots.length === 0}
-                >
-                  <option value="">Select a Time Slot</option>
-                  {availableSlots && availableSlots.length > 0 ? (
-                    availableSlots.map((slot, index) => (
-                      <option key={index} value={slot}>
-                        {slot}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="" disabled>No available slots</option>
-                  )}
-                </select>
-                {(!selectedTrainer || !selectedDate) && (
-                  <small>Please select a trainer and date first</small>
-                )}
-                {(selectedTrainer && selectedDate && availableSlots.length === 0) && (
-                  <small>No available slots for this trainer on the selected date</small>
-                )}
-              </div>
-              
-              <div className="form-group">
-                <label>Class Type</label>
-                <div className="radio-group">
-                  <label>
-                    <input
-                      type="radio"
-                      name="classType"
-                      value="online"
-                      checked={classType === 'online'}
-                      onChange={() => setClassType('online')}
-                    />
-                    Online (via Zoom)
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="classType"
-                      value="in-person"
-                      checked={classType === 'in-person'}
-                      onChange={() => setClassType('in-person')}
-                    />
-                    In-Person
-                  </label>
-                </div>
-              </div>
-              
-              <button 
-                type="submit" 
-                className="submit-btn"
-                disabled={!selectedTrainer || !selectedDate || !selectedTime}
-              >
-                Book Class
-              </button>
-            </form>
-          </div>
-        )}
-        
-        {activeTab === 'classes' && (
           <div className="classes-section">
-            <h2>Available Classes</h2>
+            <h2>Book a Yoga Class</h2>
             
             {classBookingSuccess && (
               <div className="success-message">Class booked successfully!</div>
@@ -765,37 +689,121 @@ function UserDashboard() {
               <div className="error-message">{classBookingError}</div>
             )}
             
-            {availableClasses.length === 0 ? (
-              <p>No classes available at the moment.</p>
-            ) : (
-              <div className="classes-list">
-                {availableClasses.map(yogaClass => (
-                  <div key={yogaClass._id} className="class-card">
-                    <div className="class-header">
-                      <h3>{yogaClass.title}</h3>
-                      <span className={`class-type ${yogaClass.sessionType}`}>
-                        {yogaClass.sessionType === 'online' ? 'Online (Zoom)' : 'In-Person'}
-                      </span>
-                    </div>
-                    <div className="class-details">
-                      <p><strong>Trainer:</strong> {yogaClass.trainer.name}</p>
-                      <p><strong>Specialization:</strong> {yogaClass.trainer.specialization}</p>
-                      <p><strong>Date:</strong> {new Date(yogaClass.date).toLocaleDateString()}</p>
-                      <p><strong>Time:</strong> {yogaClass.startTime} - {yogaClass.endTime}</p>
-                      <p><strong>Description:</strong> {yogaClass.description}</p>
-                      <p><strong>Capacity:</strong> {yogaClass.capacity} spots</p>
-                    </div>
-                    <div className="class-actions">
-                      <button 
-                        className="book-btn" 
-                        onClick={() => handleBookClass(yogaClass._id)}
-                      >
-                        Book This Class
-                      </button>
-                    </div>
-                  </div>
+            <div className="trainer-filter">
+              <label htmlFor="trainerFilter">Select Trainer:</label>
+              <select
+                id="trainerFilter"
+                value={selectedTrainerFilter}
+                onChange={handleTrainerFilterChange}
+                className="trainer-select"
+              >
+                <option value="">All Trainers</option>
+                {trainers.map(trainer => (
+                  <option key={trainer._id} value={trainer._id}>
+                    {trainer.name} - {trainer.specialization}
+                  </option>
                 ))}
-              </div>
+              </select>
+            </div>
+            
+            {filteredClasses.length === 0 ? (
+              <p>No classes available for the selected trainer.</p>
+            ) : (
+              <>
+                <div className="classes-list">
+                  {filteredClasses.map(yogaClass => {
+                    // Calculate capacity percentage
+                    const bookedCount = classBookingCounts[yogaClass._id] || 0;
+                    const capacityPercentage = (bookedCount / yogaClass.capacity) * 100;
+                    const isFull = bookedCount >= yogaClass.capacity;
+                    const isAlmostFull = capacityPercentage >= 75 && !isFull;
+                    const isSelected = selectedClassId === yogaClass._id;
+                    
+                    return (
+                      <div 
+                        key={yogaClass._id} 
+                        className={`class-card ${isSelected ? 'selected' : ''}`}
+                        onClick={() => !isFull && handleClassSelection(yogaClass._id)}
+                      >
+                        <div className="class-header">
+                          <h3>{yogaClass.title}</h3>
+                          <span className={`class-type ${yogaClass.sessionType}`}>
+                            {yogaClass.sessionType === 'online' ? 'Online (Zoom)' : 'In-Person'}
+                          </span>
+                        </div>
+                        <div className="class-details">
+                          <p><strong>Trainer:</strong> {yogaClass.trainer.name}</p>
+                          <p><strong>Specialization:</strong> {yogaClass.trainer.specialization}</p>
+                          <p><strong>Date:</strong> {new Date(yogaClass.date).toLocaleDateString()}</p>
+                          <p><strong>Time:</strong> {yogaClass.startTime} - {yogaClass.endTime}</p>
+                          <p><strong>Description:</strong> {yogaClass.description}</p>
+                          
+                          <div className="capacity-indicator">
+                            <span className="capacity-text">
+                              {bookedCount}/{yogaClass.capacity}
+                            </span>
+                            <div className="capacity-bar">
+                              <div 
+                                className={`capacity-fill ${isAlmostFull ? 'almost-full' : ''} ${isFull ? 'full' : ''}`} 
+                                style={{ width: `${Math.min(capacityPercentage, 100)}%` }}
+                              ></div>
+                            </div>
+                            <span className="capacity-text">
+                              {isFull ? 'Full' : `${yogaClass.capacity - bookedCount} spots left`}
+                            </span>
+                          </div>
+                          
+                          {isFull && (
+                            <div className="full-message">This class is full</div>
+                          )}
+                          
+                          {isSelected && !isFull && (
+                            <div className="selected-message">Class selected</div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                
+                {selectedClassId && (
+                  <div className="booking-action">
+                    <div className="date-time-booking">
+                      <div className="date-booking">
+                        <label htmlFor="bookingDate">Select Booking Date:</label>
+                        <input
+                          type="date"
+                          id="bookingDate"
+                          value={bookingDate}
+                          onChange={handleBookingDateChange}
+                          min={new Date().toISOString().split('T')[0]}
+                          className="date-select"
+                          required
+                        />
+                      </div>
+                      
+                      <div className="time-booking">
+                        <label htmlFor="bookingTime">Select Booking Time:</label>
+                        <input
+                          type="time"
+                          id="bookingTime"
+                          value={bookingTime}
+                          onChange={handleBookingTimeChange}
+                          className="time-select"
+                          required
+                        />
+                      </div>
+                    </div>
+                    
+                    <button 
+                      className="book-selected-btn"
+                      onClick={handleBookSelectedClass}
+                    >
+                      Book Selected Class
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -825,8 +833,8 @@ function UserDashboard() {
                       </span>
                     </div>
                     <div className="booking-details">
-                      <p><strong>Date:</strong> {new Date(booking.date).toLocaleDateString()}</p>
-                      <p><strong>Time:</strong> {booking.time}</p>
+                      <p><strong>Date:</strong> {booking.date ? new Date(booking.date).toLocaleDateString() : 'Not specified'}</p>
+                      <p><strong>Time:</strong> {booking.time || 'Not specified'}</p>
                       <p><strong>Type:</strong> {booking.classType === 'online' ? 'Online (Zoom)' : 'In-Person'}</p>
                       {booking.classType === 'online' && booking.status === 'Confirmed' && booking.zoomLink && (
                         <p>
@@ -840,6 +848,9 @@ function UserDashboard() {
                             Join Zoom Meeting
                           </a>
                         </p>
+                      )}
+                      {booking.class && (
+                        <p><strong>Class:</strong> {booking.class.title}</p>
                       )}
                     </div>
                     {booking.status !== 'Cancelled' && (

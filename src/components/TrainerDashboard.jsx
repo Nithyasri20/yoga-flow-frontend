@@ -40,6 +40,12 @@ function TrainerDashboard() {
   const [classSuccess, setClassSuccess] = useState('');
   const [classError, setClassError] = useState('');
   
+  // Class booking counts
+  const [classBookingCounts, setClassBookingCounts] = useState({});
+  
+  // State for class tab
+  const [classTab, setClassTab] = useState('view');
+  
   useEffect(() => {
     // Check if trainer is logged in
     const trainerInfo = JSON.parse(localStorage.getItem('trainerInfo'));
@@ -102,10 +108,46 @@ function TrainerDashboard() {
         
         const { data } = await axios.get('http://localhost:5000/api/classes/trainer', config);
         setClasses(data);
+        
+        // Fetch booking counts for each class
+        fetchClassBookingCounts(data);
       } catch (error) {
         console.error('Error fetching classes:', error);
       } finally {
         setLoading(false);
+      }
+    };
+    
+    // Fetch booking counts for classes
+    const fetchClassBookingCounts = async (classes) => {
+      try {
+        const trainerInfo = JSON.parse(localStorage.getItem('trainerInfo'));
+        if (!trainerInfo || !trainerInfo.token) {
+          console.error('No trainer token available');
+          return;
+        }
+        
+        const config = {
+          headers: {
+            Authorization: `Bearer ${trainerInfo.token}`
+          }
+        };
+        
+        // Create an object to store booking counts
+        const counts = {};
+        
+        // For each class, fetch the current booking count
+        for (const classItem of classes) {
+          const { data } = await axios.get(
+            `http://localhost:5000/api/bookings/class-count/${classItem._id}`,
+            config
+          );
+          counts[classItem._id] = data.count;
+        }
+        
+        setClassBookingCounts(counts);
+      } catch (error) {
+        console.error('Error fetching class booking counts:', error);
       }
     };
     
@@ -176,7 +218,7 @@ function TrainerDashboard() {
     }
   };
   
-  // Handle booking status update
+  // Handle booking status update (confirm or reject)
   const handleUpdateStatus = async (bookingId, status) => {
     setStatusUpdateSuccess('');
     setStatusUpdateError('');
@@ -189,19 +231,17 @@ function TrainerDashboard() {
         }
       };
       
+      // For confirmed online classes, include the zoom link
       const requestBody = {
         status
       };
       
-      // Add Zoom link if confirming an online class
-      const booking = bookings.find(b => b._id === bookingId);
-      if (status === 'Confirmed' && booking.classType === 'online') {
-        if (!zoomLink) {
-          setStatusUpdateError('Please provide a Zoom link for online classes');
-          return;
-        }
+      if (status === 'Confirmed' && zoomLink) {
         requestBody.zoomLink = zoomLink;
       }
+      
+      console.log(`Sending request to update booking ${bookingId} status to ${status}`);
+      console.log('Request body:', requestBody);
       
       const { data } = await axios.put(
         `http://localhost:5000/api/bookings/${bookingId}/status`,
@@ -209,19 +249,36 @@ function TrainerDashboard() {
         config
       );
       
-      // Update bookings list
-      setBookings(bookings.map(booking => 
-        booking._id === bookingId ? data : booking
-      ));
+      console.log('Response data:', data);
       
-      setStatusUpdateSuccess(`Booking ${status.toLowerCase()} successfully`);
-      setZoomLink('');
+      // Update the bookings list with the updated booking
+      setBookings(
+        bookings.map(booking => 
+          booking._id === bookingId ? data : booking
+        )
+      );
+      
+      // If the booking was rejected, refresh class booking counts
+      if (status === 'Rejected') {
+        console.log('Booking rejected, refreshing class booking counts');
+        // Refresh classes data
+        const { data: classesData } = await axios.get('http://localhost:5000/api/classes/trainer', config);
+        setClasses(classesData);
+        // Refresh booking counts
+        fetchClassBookingCounts(classesData);
+      }
+      
+      setStatusUpdateSuccess(`Booking ${status.toLowerCase()}`);
+      setZoomLink(''); // Reset zoom link input
       
       // Clear success message after 3 seconds
       setTimeout(() => {
         setStatusUpdateSuccess('');
       }, 3000);
     } catch (error) {
+      console.error('Error updating booking status:', error);
+      console.error('Error response:', error.response?.data);
+      
       setStatusUpdateError(
         error.response && error.response.data.message
           ? error.response.data.message
@@ -285,7 +342,10 @@ function TrainerDashboard() {
   
   return (
     <div className="dashboard-container">
-      <h1>Trainer Dashboard</h1>
+      <div className="dashboard-header">
+        <img src="/yogaflowsandra_logos_HR.png" alt="YogaFlow Logo" className="dashboard-logo" />
+        <h1>Trainer Dashboard</h1>
+      </div>
       
       <div className="dashboard-tabs">
         <button 
@@ -338,7 +398,7 @@ function TrainerDashboard() {
         
         {activeTab === 'classes' && (
           <div className="classes-section">
-            <h2>Manage Your Classes</h2>
+            <h2>My Classes</h2>
             
             {classSuccess && (
               <div className="success-message">{classSuccess}</div>
@@ -348,9 +408,70 @@ function TrainerDashboard() {
               <div className="error-message">{classError}</div>
             )}
             
-            <div className="create-class-form">
-              <h3>Create New Class</h3>
-              <form onSubmit={handleCreateClass}>
+            <div className="section-tabs">
+              <button 
+                className={classTab === 'view' ? 'section-tab active' : 'section-tab'}
+                onClick={() => setClassTab('view')}
+              >
+                View Classes
+              </button>
+              <button 
+                className={classTab === 'create' ? 'section-tab active' : 'section-tab'}
+                onClick={() => setClassTab('create')}
+              >
+                Create Class
+              </button>
+            </div>
+            
+            {classTab === 'view' && (
+              <div className="classes-list">
+                {classes.length === 0 ? (
+                  <p>You haven't created any classes yet.</p>
+                ) : (
+                  classes.map(yogaClass => (
+                    <div key={yogaClass._id} className="class-card">
+                      <div className="class-header">
+                        <h3>{yogaClass.title}</h3>
+                        <span className={`class-type ${yogaClass.sessionType}`}>
+                          {yogaClass.sessionType === 'online' ? 'Online (Zoom)' : 'In-Person'}
+                        </span>
+                      </div>
+                      <div className="class-details">
+                        <p><strong>Date:</strong> {new Date(yogaClass.date).toLocaleDateString()}</p>
+                        <p><strong>Time:</strong> {yogaClass.startTime} - {yogaClass.endTime}</p>
+                        <p><strong>Description:</strong> {yogaClass.description}</p>
+                        <p>
+                          <strong>Capacity:</strong> {classBookingCounts[yogaClass._id] || 0}/{yogaClass.capacity} spots
+                          {classBookingCounts[yogaClass._id] >= yogaClass.capacity && 
+                            <span className="capacity-full"> (FULL)</span>
+                          }
+                        </p>
+                        {yogaClass.sessionType === 'online' && (
+                          <p><strong>Zoom Link:</strong> {yogaClass.zoomLink || 'Not set'}</p>
+                        )}
+                      </div>
+                      <div className="class-actions">
+                        <button 
+                          className="edit-btn" 
+                          onClick={() => handleEditClass(yogaClass._id)}
+                        >
+                          Edit
+                        </button>
+                        <button 
+                          className="delete-btn" 
+                          onClick={() => handleDeleteClass(yogaClass._id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+            
+            {classTab === 'create' && (
+              <form onSubmit={handleCreateClass} className="class-form">
                 <div className="form-group">
                   <label htmlFor="title">Class Title</label>
                   <input
@@ -439,6 +560,21 @@ function TrainerDashboard() {
                   </div>
                 </div>
                 
+                <div className="form-group">
+                  <label htmlFor="capacity">Class Capacity (Max Students)</label>
+                  <input
+                    type="number"
+                    id="capacity"
+                    name="capacity"
+                    value={classData.capacity}
+                    onChange={handleClassChange}
+                    min="1"
+                    max="100"
+                    required
+                  />
+                  <small>Maximum number of students who can book this class</small>
+                </div>
+                
                 {classData.sessionType === 'online' && (
                   <div className="form-group">
                     <label htmlFor="zoomLink">Zoom Link</label>
@@ -448,69 +584,14 @@ function TrainerDashboard() {
                       name="zoomLink"
                       value={classData.zoomLink}
                       onChange={handleClassChange}
-                      placeholder="https://zoom.us/j/example"
+                      placeholder="https://zoom.us/j/..."
                     />
                   </div>
                 )}
                 
-                <div className="form-group">
-                  <label htmlFor="capacity">Capacity</label>
-                  <input
-                    type="number"
-                    id="capacity"
-                    name="capacity"
-                    value={classData.capacity}
-                    onChange={handleClassChange}
-                    min="1"
-                    max="50"
-                  />
-                </div>
-                
                 <button type="submit" className="submit-btn">Create Class</button>
               </form>
-            </div>
-            
-            <div className="classes-list">
-              <h3>Your Classes</h3>
-              
-              {classes.length === 0 ? (
-                <p>You haven't created any classes yet.</p>
-              ) : (
-                <div className="classes-grid">
-                  {classes.map(classItem => (
-                    <div key={classItem._id} className="class-card">
-                      <div className="class-header">
-                        <h4>{classItem.title}</h4>
-                        <span className={`class-type ${classItem.sessionType}`}>
-                          {classItem.sessionType === 'online' ? 'Online' : 'In-Person'}
-                        </span>
-                      </div>
-                      
-                      <div className="class-details">
-                        <p><strong>Date:</strong> {new Date(classItem.date).toLocaleDateString()}</p>
-                        <p><strong>Time:</strong> {classItem.startTime} - {classItem.endTime}</p>
-                        <p><strong>Capacity:</strong> {classItem.capacity} students</p>
-                        {classItem.description && (
-                          <p><strong>Description:</strong> {classItem.description}</p>
-                        )}
-                        {classItem.sessionType === 'online' && classItem.zoomLink && (
-                          <p><strong>Zoom:</strong> <a href={classItem.zoomLink} target="_blank" rel="noopener noreferrer">{classItem.zoomLink}</a></p>
-                        )}
-                      </div>
-                      
-                      <div className="class-actions">
-                        <button 
-                          className="delete-btn" 
-                          onClick={() => handleDeleteClass(classItem._id)}
-                        >
-                          Delete Class
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         )}
         
@@ -540,13 +621,26 @@ function TrainerDashboard() {
                     </div>
                     
                     <div className="booking-details">
-                      <p><strong>Date:</strong> {new Date(booking.date).toLocaleDateString()}</p>
-                      <p><strong>Time:</strong> {booking.time}</p>
-                      <p><strong>Type:</strong> {booking.classType === 'online' ? 'Online (Zoom)' : 'In-Person'}</p>
-                      <p><strong>User Email:</strong> {booking.user.email}</p>
-                      {booking.classType === 'online' && booking.status === 'Confirmed' && booking.zoomLink && (
-                        <p><strong>Zoom Link:</strong> <a href={booking.zoomLink} target="_blank" rel="noopener noreferrer">{booking.zoomLink}</a></p>
+                      {booking.class && (
+                        <div className="class-info">
+                          <h4>Class Information</h4>
+                          <p><strong>Class Name:</strong> {booking.class.title}</p>
+                          <p><strong>Description:</strong> {booking.class.description}</p>
+                          <p><strong>Date:</strong> {new Date(booking.class.date).toLocaleDateString()}</p>
+                          <p><strong>Time:</strong> {booking.class.startTime} - {booking.class.endTime}</p>
+                        </div>
                       )}
+                      
+                      <div className="booking-info">
+                        <h4>User's Booking Details</h4>
+                        <p><strong>Requested Date:</strong> {new Date(booking.date).toLocaleDateString()}</p>
+                        <p><strong>Requested Time:</strong> {booking.time}</p>
+                        <p><strong>Session Type:</strong> {booking.classType === 'online' ? 'Online (Zoom)' : 'In-Person'}</p>
+                        <p><strong>User Email:</strong> {booking.user.email}</p>
+                        {booking.classType === 'online' && booking.status === 'Confirmed' && booking.zoomLink && (
+                          <p><strong>Zoom Link:</strong> <a href={booking.zoomLink} target="_blank" rel="noopener noreferrer">{booking.zoomLink}</a></p>
+                        )}
+                      </div>
                     </div>
                     
                     {booking.status === 'Pending' && (

@@ -361,3 +361,226 @@
     font-size: 1.8rem;
   }
 }
+
+/* Achievements Section */
+.achievements-section {
+  background-color: #f8f9fa;
+  border-radius: 10px;
+  padding: 40px;
+  margin-top: 40px;
+}
+
+.achievements-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 30px;
+  margin-top: 30px;
+}
+
+.achievement-card {
+  background-color: #ffffff;
+  border-radius: 10px;
+  padding: 30px 20px;
+  text-align: center;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.achievement-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+}
+
+.achievement-icon {
+  font-size: 2.5rem;
+  color: #6a11cb;
+  margin-bottom: 15px;
+}
+
+.achievement-card h3 {
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: #333;
+}
+
+.achievement-card p {
+  color: #666;
+  font-size: 1rem;
+}
+
+/* Statistics Section */
+.statistics-section {
+  padding: 60px 40px;
+  background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+  color: white;
+  border-radius: 10px;
+  margin: 60px 0;
+}
+
+.statistics-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 30px;
+  margin-top: 30px;
+}
+
+.statistic {
+  text-align: center;
+  padding: 20px;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  backdrop-filter: blur(5px);
+}
+
+.statistic h3 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.statistic p {
+  font-size: 1.1rem;
+  opacity: 0.9;
+}
+
+/* Testimonial Highlight */
+.testimonial-highlight {
+  padding: 60px 40px;
+  background-color: #f8f9fa;
+  border-radius: 10px;
+  margin: 40px 0;
+}
+
+.testimonial-quote {
+  max-width: 800px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.testimonial-quote blockquote {
+  font-size: 1.5rem;
+  font-style: italic;
+  color: #333;
+  line-height: 1.6;
+  position: relative;
+  padding: 0 40px;
+}
+
+.testimonial-quote blockquote::before,
+.testimonial-quote blockquote::after {
+  content: '"';
+  font-size: 4rem;
+  color: #6a11cb;
+  position: absolute;
+  opacity: 0.3;
+}
+
+.testimonial-quote blockquote::before {
+  top: -20px;
+  left: 0;
+}
+
+.testimonial-quote blockquote::after {
+  bottom: -50px;
+  right: 0;
+}
+
+.testimonial-quote cite {
+  display: block;
+  margin-top: 20px;
+  font-weight: 600;
+  color: #666;
+}
+
+/* CTA Section */
+.cta-section {
+  text-align: center;
+  padding: 60px 40px;
+  background-color: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  margin: 60px 0 40px;
+}
+
+.cta-section h2 {
+  margin-bottom: 20px;
+  color: #333;
+}
+
+.cta-section p {
+  max-width: 600px;
+  margin: 0 auto 30px;
+  color: #666;
+  font-size: 1.1rem;
+}
+
+.cta-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.cta-buttons .btn {
+  padding: 12px 30px;
+  font-size: 1rem;
+  border-radius: 30px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.cta-buttons .primary-btn {
+  background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+  color: white;
+  border: none;
+}
+
+.cta-buttons .secondary-btn {
+  background-color: transparent;
+  color: #6a11cb;
+  border: 2px solid #6a11cb;
+}
+
+.cta-buttons .primary-btn:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(106, 17, 203, 0.3);
+}
+
+.cta-buttons .secondary-btn:hover {
+  background-color: rgba(106, 17, 203, 0.1);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .achievements-container,
+  .statistics-container {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .testimonial-quote blockquote {
+    font-size: 1.2rem;
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 576px) {
+  .achievements-container,
+  .statistics-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .about-section {
+    padding: 30px 20px;
+  }
+  
+  .cta-buttons {
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+  .cta-buttons .btn {
+    width: 100%;
+  }
+}
